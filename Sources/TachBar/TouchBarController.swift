@@ -8,6 +8,8 @@ extension NSTouchBarItem.Identifier {
     static let tachBarOverlay = NSTouchBarItem.Identifier("local.tachbar.overlay")
     /// Кнопка «назад» в открытой папке.
     static let tachBarGroupBack = NSTouchBarItem.Identifier("local.tachbar.group.back")
+    /// Прокручиваемая лента кнопок папки.
+    static let tachBarGroupScroll = NSTouchBarItem.Identifier("local.tachbar.group.scroll")
 }
 
 extension Notification.Name {
@@ -23,10 +25,15 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     private var touchBar: NSTouchBar?
     private var controlStripItem: NSCustomTouchBarItem?
 
-    // Папка
-    private var groupBar: NSTouchBar?
-    private var groupWidgets: [Widget] = []
-    private var groupTitle = ""
+    // Открытые папки (стек: папка внутри папки)
+    private struct OpenGroup {
+        let title: String
+        let widgets: [Widget]
+        let bar: NSTouchBar
+        let strip: NSView
+    }
+    private var groups: [OpenGroup] = []
+    private var groupBar: NSTouchBar? { groups.last?.bar }
 
     // Оверлей
     private var overlayBar: NSTouchBar?
@@ -137,38 +144,76 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         openGroup(title: group.title, widgets: group.makeChildren())
     }
 
+    /// Открывает папку поверх текущей (из папки можно открыть вложенную).
     func openGroup(title: String, widgets children: [Widget]) {
-        closeGroup(presentBase: false)
-        groupTitle = title
-        groupWidgets = children
+        if let current = groupBar { TBDismissSystemModal(current) }
         let bar = NSTouchBar()
         bar.delegate = self
-        bar.defaultItemIdentifiers = [.tachBarGroupBack] + children.map(\.identifier)
-        groupBar = bar
+        bar.defaultItemIdentifiers = [.tachBarGroupBack, .tachBarGroupScroll]
+        let strip = makeScrollStrip(children.compactMap { $0.makeItem().view })
+        groups.append(OpenGroup(title: title, widgets: children, bar: bar, strip: strip))
         if overlayBar == nil { present() }
     }
 
+    /// «‹ назад»: закрывает верхнюю папку и возвращает к родительской (или к основным кнопкам).
+    func closeTopGroup() {
+        guard let top = groups.popLast() else { return }
+        TBDismissSystemModal(top.bar)
+        top.widgets.forEach { $0.stop() }
+        if overlayBar == nil { present() }
+    }
+
+    /// Закрывает все открытые папки.
     func closeGroup(presentBase: Bool = true) {
-        guard let bar = groupBar else { return }
-        TBDismissSystemModal(bar)
-        groupWidgets.forEach { $0.stop() }
-        groupWidgets = []
-        groupBar = nil
+        guard !groups.isEmpty else { return }
+        while let top = groups.popLast() {
+            TBDismissSystemModal(top.bar)
+            top.widgets.forEach { $0.stop() }
+        }
         if presentBase { present() }
     }
 
-    #if DEBUG
-    /// Только для разработки: открыть первую папку на панели.
-    func debugOpenFirstGroup() {
-        if let group = widgets.first(where: { $0 is GroupWidget }) as? GroupWidget {
+    /// Открыть папку на панели по названию (или первую) — для демо.
+    func openFirstGroup(named name: String? = nil) {
+        let candidates = widgets.compactMap { $0 as? GroupWidget }
+        if let group = candidates.first(where: { name == nil || $0.title == name }) {
             openGroup(title: group.title, widgets: group.makeChildren())
-            FileHandle.standardError.write(Data("[debug] group opened: \(group.title), items: \(groupWidgets.count)\n".utf8))
         }
     }
-    #endif
+
+    /// Кнопки папки в горизонтальной ленте: если не влезают, листаются пальцем.
+    private func makeScrollStrip(_ views: [NSView]) -> NSView {
+        let stack = NSStackView(views: views)
+        stack.orientation = .horizontal
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasHorizontalScroller = false
+        scroll.hasVerticalScroller = false
+        scroll.horizontalScrollElasticity = .allowed
+        scroll.verticalScrollElasticity = .none
+        scroll.allowedTouchTypes = [.direct]
+        scroll.documentView = stack
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+
+        // Сколько места остаётся справа от «‹ назад» (с Control Strip или без).
+        let maxWidth: CGFloat = hideControlStrip ? 820 : 560
+        stack.layoutSubtreeIfNeeded()
+        let width = min(ceil(stack.fittingSize.width), maxWidth)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+            stack.heightAnchor.constraint(equalToConstant: 30),
+            scroll.heightAnchor.constraint(equalToConstant: 30),
+            scroll.widthAnchor.constraint(equalToConstant: width),
+        ])
+        return scroll
+    }
 
     @objc private func backTapped() {
-        closeGroup()
+        closeTopGroup()
     }
 
     // MARK: - NSTouchBarDelegate
@@ -182,12 +227,18 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         if identifier == .tachBarGroupBack {
             let item = NSCustomTouchBarItem(identifier: identifier)
             let image = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "Назад")!
-            let button = NSButton(title: groupTitle, image: image, target: self, action: #selector(backTapped))
+            let title = groups.first { $0.bar === touchBar }?.title ?? ""
+            let button = NSButton(title: title, image: image, target: self, action: #selector(backTapped))
             button.imagePosition = .imageLeading
             item.view = button
             return item
         }
-        let source = touchBar === groupBar ? groupWidgets : widgets
+        if identifier == .tachBarGroupScroll, let group = groups.first(where: { $0.bar === touchBar }) {
+            let item = NSCustomTouchBarItem(identifier: identifier)
+            item.view = group.strip
+            return item
+        }
+        let source = groups.first { $0.bar === touchBar }?.widgets ?? widgets
         return source.first { $0.identifier == identifier }?.makeItem()
     }
 }

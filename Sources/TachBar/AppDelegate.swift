@@ -15,6 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Анимацию низкого заряда показываем один раз за разряд (снова — после зарядки).
     private var lowBatteryShown = false
     private lazy var claudeStatus = ClaudeStatusController(touchBar: touchBarController)
+    /// Все кнопки панели с их фильтром по приложениям.
+    private var entries: [(apps: [String]?, widget: Widget)] = []
+    private var hideControlStripSetting = false
+    private var shownIdentifiers: [String] = []
     private lazy var settingsWindow = SettingsWindowController(model: settingsModel)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -31,6 +35,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         powerWatcher.start()
         _ = claudeStatus // начать слушать события хуков
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(frontAppChanged(_:)), name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(demoRequested(_:)), name: Notification.Name("local.tachbar.demo"),
+            object: nil, suspensionBehavior: .deliverImmediately)
         setupStatusItem()
         setupMainMenu()
         reloadConfig(showErrors: true)
@@ -47,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.settingsWindow.snapshot(to: path) }
         }
         if args.contains("--group-demo") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.touchBarController.debugOpenFirstGroup() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.touchBarController.openFirstGroup() }
         }
         if args.contains("--charging-demo") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.showChargingAnimation() }
@@ -96,11 +105,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Повторяющиеся типы пропускаем: у каждой кнопки свой идентификатор.
         var seen = Set<String>()
-        let widgets = config.widgets
-            .compactMap(WidgetFactory.make)
-            .filter { seen.insert($0.identifier.rawValue).inserted }
-
-        touchBarController.setWidgets(widgets, hideControlStrip: config.hideControlStrip)
+        entries.forEach { $0.widget.stop() }
+        entries = config.widgets.compactMap { item in
+            guard let widget = WidgetFactory.make(item), seen.insert(widget.identifier.rawValue).inserted else { return nil }
+            return (item.apps, widget)
+        }
+        hideControlStripSetting = config.hideControlStrip
+        applyVisibleWidgets(force: true)
         applyLaunchAtLogin(config.launchAtLogin)
         chargingAnimationEnabled = config.chargingAnimation
         lowBatteryEnabled = config.lowBatteryAnimation
@@ -108,6 +119,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         claudeStatus.isEnabled = config.claudeStatus
         claudeStatus.skipWhenFocused = config.claudeSkipWhenFocused
         settingsModel.apply(config)
+    }
+
+    /// Кнопки для текущего активного приложения (у кого задан список apps).
+    private func applyVisibleWidgets(force: Bool = false) {
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+        // Своё окно настроек не меняет набор кнопок.
+        if !force, front == Bundle.main.bundleIdentifier { return }
+        let visible = entries.filter { $0.apps?.isEmpty ?? true || $0.apps!.contains(front) }.map(\.widget)
+        let ids = visible.map(\.identifier.rawValue)
+        guard force || ids != shownIdentifiers else { return }
+        shownIdentifiers = ids
+        touchBarController.setWidgets(visible, hideControlStrip: hideControlStripSetting)
+    }
+
+    @objc private func frontAppChanged(_ notification: Notification) {
+        MainActor.assumeIsolated { applyVisibleWidgets() }
     }
 
     /// Следим за файлом: сохранил — панель обновилась.
@@ -254,6 +281,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() { settingsWindow.show() }
+    /// Демо из терминала (`TachBar --demo …`).
+    @objc private func demoRequested(_ notification: Notification) {
+        let name = notification.userInfo?["name"] as? String ?? ""
+        MainActor.assumeIsolated {
+            switch name {
+            case "charging": showChargingAnimation()
+            case "lowBattery": showLowBatteryAnimation()
+            case "claude-done": claudeStatus.show(ClaudeStatusController.sample(.done))
+            case "claude-permission": claudeStatus.show(ClaudeStatusController.sample(.permission))
+            case "claude-question": claudeStatus.show(ClaudeStatusController.sample(.question))
+            case "group": touchBarController.openFirstGroup()
+            case let other where other.hasPrefix("group:"):
+                touchBarController.openFirstGroup(named: String(other.dropFirst("group:".count)))
+            case "hide":
+                touchBarController.hideOverlay()
+                touchBarController.closeGroup()
+            default: break
+            }
+        }
+    }
+
     @objc private func demoClaudeDone() { claudeStatus.show(ClaudeStatusController.sample(.done)) }
     @objc private func demoClaudePermission() { claudeStatus.show(ClaudeStatusController.sample(.permission)) }
     @objc private func showBar() { touchBarController.present() }

@@ -158,6 +158,12 @@ struct WidgetRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if let apps = config.apps, !apps.isEmpty {
+                    Label("только в: " + apps.map(AppFilterSection.name(of:)).joined(separator: ", "), systemImage: "app.badge")
+                        .font(.caption2)
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 4)
             Toggle("", isOn: $config.isEnabled)
@@ -224,6 +230,8 @@ struct WidgetInspector: View {
             }
 
             options
+
+            AppFilterSection(config: $config)
 
             Section {
                 Button(role: .destructive, action: onRemove) {

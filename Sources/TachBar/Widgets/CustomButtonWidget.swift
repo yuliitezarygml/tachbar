@@ -10,6 +10,7 @@ final class CustomButtonWidget: NSObject, Widget {
         case open         // открыть ссылку, файл или папку
         case applescript  // выполнить AppleScript
         case output       // показать результат команды на кнопке (по нажатию)
+        case vscode       // встроенная команда VS Code из палитры (⌘⇧P), например «Git: Pull»
     }
 
     let identifier: NSTouchBarItem.Identifier
@@ -97,7 +98,7 @@ final class CustomButtonWidget: NSObject, Widget {
         guard !isRunning else { return }
         isRunning = true
         showText("…")
-        MacActions.runShell(config.value ?? "") { [weak self] output, success in
+        MacActions.runShell(Self.shellCommand(config)) { [weak self] output, success in
             guard let self else { return }
             self.isRunning = false
             self.isExpanded = true
@@ -111,18 +112,38 @@ final class CustomButtonWidget: NSObject, Widget {
         return line.count > 80 ? String(line.prefix(79)) + "…" : line
     }
 
+    /// Команда для zsh: с переходом в папку из Finder, если это включено.
+    static func shellCommand(_ config: WidgetConfig) -> String {
+        let value = config.value ?? ""
+        guard config.inFinderFolder ?? false else { return value }
+        let folder = MacActions.projectFolder()
+        let quoted = "'" + folder.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        return "cd \(quoted) && { \(value)\n}"
+    }
+
     /// Выполняет действие кнопки. Используется и Touch Bar, и кнопкой «Проверить» в настройках.
     static func perform(_ config: WidgetConfig, completion: ((String) -> Void)? = nil) {
         let value = config.value ?? ""
         switch Action(rawValue: config.action ?? "") ?? .shell {
         case .shell, .output:
-            MacActions.runShell(value) { output, success in
+            MacActions.runShell(shellCommand(config)) { output, success in
                 completion?(output.isEmpty ? (success ? "Готово" : "Команда завершилась с ошибкой") : output)
             }
+        case .vscode:
+            MacActions.runVSCodeCommand(value) { ok in
+                completion?(ok ? "Выполнено в VS Code" : "Разреши TachBar «Универсальный доступ» и нажми ещё раз")
+            }
         case .terminal:
-            let folder = (config.inFinderFolder ?? false) ? (MacActions.frontFinderFolder() ?? NSHomeDirectory()) : nil
-            MacActions.openTerminal(in: folder, running: value)
-            completion?("Открыт Terminal")
+            if MacActions.shouldUseVSCodeTerminal {
+                // Впереди VS Code: во встроенный терминал VS Code (он уже в папке проекта).
+                MacActions.runInVSCodeTerminal(value) { ok in
+                    completion?(ok ? "Выполнено в терминале VS Code" : "Разреши TachBar «Универсальный доступ» и нажми ещё раз")
+                }
+            } else {
+                let folder = (config.inFinderFolder ?? false) ? MacActions.projectFolder() : nil
+                MacActions.openTerminal(in: folder, running: value)
+                completion?("Открыт Terminal")
+            }
         case .app:
             MacActions.openApplication(value)
             completion?("Приложение открыто")

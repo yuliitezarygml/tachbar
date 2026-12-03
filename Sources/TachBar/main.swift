@@ -6,6 +6,13 @@ let arguments = CommandLine.arguments
 if arguments.count >= 3, arguments[1] == "--claude-hook" {
     ClaudeHookCLI.run(kindArgument: arguments[2])
 }
+// Демо на настоящем Touch Bar: `TachBar --demo charging|lowBattery|claude-done|claude-permission|claude-question|hide`
+if arguments.count >= 3, arguments[1] == "--demo" {
+    DistributedNotificationCenter.default().postNotificationName(
+        Notification.Name("local.tachbar.demo"), object: nil, userInfo: ["name": arguments[2]], deliverImmediately: true)
+    exit(0)
+}
+
 let setupFlags = ["--install-claude-hooks", "--uninstall-claude-hooks", "--install-claude-statusline", "--uninstall-claude-statusline"]
 if arguments.contains(where: setupFlags.contains) {
     do {

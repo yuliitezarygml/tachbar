@@ -14,8 +14,8 @@ struct AppConfig: Codable, Equatable {
     var lowBatteryThreshold = 10
     /// Статус Claude Code на Touch Bar (через хуки).
     var claudeStatus = true
-    /// Не показывать статус, если окно с этим Claude уже перед глазами.
-    var claudeSkipWhenFocused = true
+    /// Не показывать «Claude готов», если окно с этим Claude уже перед глазами.
+    var claudeSkipWhenFocused = false
     /// Кнопки слева направо.
     var widgets: [WidgetConfig] = []
 
@@ -29,7 +29,7 @@ struct AppConfig: Codable, Equatable {
         lowBatteryAnimation = try c.decodeIfPresent(Bool.self, forKey: .lowBatteryAnimation) ?? true
         lowBatteryThreshold = try c.decodeIfPresent(Int.self, forKey: .lowBatteryThreshold) ?? 10
         claudeStatus = try c.decodeIfPresent(Bool.self, forKey: .claudeStatus) ?? true
-        claudeSkipWhenFocused = try c.decodeIfPresent(Bool.self, forKey: .claudeSkipWhenFocused) ?? true
+        claudeSkipWhenFocused = try c.decodeIfPresent(Bool.self, forKey: .claudeSkipWhenFocused) ?? false
         widgets = try c.decodeIfPresent([WidgetConfig].self, forKey: .widgets) ?? []
     }
 
@@ -72,6 +72,8 @@ struct WidgetConfig: Codable, Equatable {
     var inFinderFolder: Bool?
     /// group: кнопки внутри папки.
     var items: [WidgetConfig]?
+    /// Показывать только когда впереди одно из этих приложений (bundle id). Пусто — всегда.
+    var apps: [String]?
 
     init(type: String, enabled: Bool? = nil, command: String? = nil, mode: String? = nil,
          fields: [String]? = nil, metrics: [String]? = nil) {

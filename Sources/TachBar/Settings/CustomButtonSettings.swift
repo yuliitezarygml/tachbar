@@ -13,6 +13,7 @@ extension CustomButtonWidget.Action {
         case .open: return "Открыть сайт, файл или папку"
         case .applescript: return "Выполнить AppleScript"
         case .output: return "Показать результат команды"
+        case .vscode: return "Команда VS Code"
         }
     }
 
@@ -24,17 +25,19 @@ extension CustomButtonWidget.Action {
         case .open: return "link"
         case .applescript: return "scroll"
         case .output: return "text.bubble"
+        case .vscode: return "chevron.left.forwardslash.chevron.right"
         }
     }
 
     var hint: String {
         switch self {
         case .shell: return "Команда выполнится в фоне через zsh, с тем же PATH, что в Terminal. Например: open ~/Downloads"
-        case .terminal: return "Откроется новое окно Terminal, и там выполнится команда."
+        case .terminal: return "Откроется новое окно Terminal, и там выполнится команда. Если впереди VS Code — во встроенном терминале VS Code."
         case .app: return "Выбери любое приложение на Маке."
         case .open: return "Ссылка (https://…), файл или папка (~/Documents)."
         case .applescript: return "Например: tell application \"Music\" to playpause"
         case .output: return "Нажал — кнопка выполнит команду и покажет первую строку результата. Ещё раз — свернётся."
+        case .vscode: return "Встроенная команда VS Code — точное название из палитры команд (⌘⇧P). Нужен «Универсальный доступ» для TachBar."
         }
     }
 }
@@ -140,8 +143,9 @@ struct CustomButtonOptions: View {
                     .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.05)))
                     .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.primary.opacity(0.1)))
             }
-            if action == .terminal {
-                Toggle("Открыть в папке из Finder", isOn: flag(\.inFinderFolder))
+            if action != .applescript && action != .vscode {
+                Toggle(action == .terminal ? "Открыть в папке из Finder" : "Выполнять в папке из Finder",
+                       isOn: flag(\.inFinderFolder))
             }
 
         case .app:
@@ -160,6 +164,17 @@ struct CustomButtonOptions: View {
 
         case .open:
             TextField("Адрес", text: text(\.value), prompt: Text("https://… или ~/Documents"))
+
+        case .vscode:
+            TextField("Команда", text: text(\.value), prompt: Text("Git: Pull"))
+                .font(.system(.body, design: .monospaced))
+            HStack(spacing: 6) {
+                ForEach(["Git: Pull", "Git: Push", "Git: Commit", "View: Show Source Control"], id: \.self) { preset in
+                    Button(preset) { config.value = preset }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                }
+            }
         }
     }
 

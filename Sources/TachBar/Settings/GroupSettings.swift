@@ -77,6 +77,9 @@ struct GroupOptions: View {
                         Button { add(kind.defaultConfig) } label: { Label(kind.title, systemImage: kind.symbol) }
                     }
                 }
+                Section("Папка") {
+                    Button { add(.group(title: "Папка")) } label: { Label("Папка внутри папки", systemImage: "folder.badge.plus") }
+                }
             } label: {
                 Label("Добавить кнопку в папку", systemImage: "plus.circle.fill")
             }

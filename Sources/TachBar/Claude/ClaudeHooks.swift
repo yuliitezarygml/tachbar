@@ -68,16 +68,25 @@ enum ClaudeHookCLI {
         exit(0)
     }
 
-    /// Терминал (tty) этой сессии Claude: хук его наследует.
+    /// Терминал (tty) этой сессии Claude. У самого хука терминала нет (Claude Code запускает
+    /// хуки без него), поэтому идём вверх по родителям до процесса с tty — это сам Claude.
     private static func controllingTTY() -> String? {
-        var info = kinfo_proc()
-        var size = MemoryLayout<kinfo_proc>.stride
-        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
-        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return nil }
-        let device = info.kp_eproc.e_tdev
-        guard device != -1, let name = devname(device, S_IFCHR) else { return nil }
-        let tty = String(cString: name)
-        return tty.hasPrefix("tty") ? tty : nil
+        var pid = getpid()
+        for _ in 0..<15 {
+            var info = kinfo_proc()
+            var size = MemoryLayout<kinfo_proc>.stride
+            var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+            guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+            let device = info.kp_eproc.e_tdev
+            if device != -1, let name = devname(device, S_IFCHR) {
+                let tty = String(cString: name)
+                if tty.hasPrefix("tty") { return tty }
+            }
+            let parent = info.kp_eproc.e_ppid
+            guard parent > 1 else { return nil }
+            pid = parent
+        }
+        return nil
     }
 
     /// Короткое описание: какой инструмент просит разрешения или какой вопрос задан.

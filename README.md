@@ -139,3 +139,19 @@ TachBar ставит обёртку `~/.config/tachbar/claude-statusline.sh`: о
 Debug-сборка (`scripts/build.sh debug`) умеет делать снимки: `--snapshot`, `--snapshot-charging`,
 `--snapshot-overlays`, `--snapshot-usage`, `--snapshot-group`, `--snapshot-inspector`,
 и демо на настоящем Touch Bar: `--charging-demo`, `--group-demo`.
+
+## VS Code
+
+Действие `"action": "vscode"` выполняет **встроенную команду VS Code** по названию из палитры (⌘⇧P):
+`"Git: Pull"`, `"Git: Push"`, `"Git: Commit"`, `"View: Show Source Control"`…
+Кнопки с действием `terminal` (и кнопка Claude), нажатые когда впереди VS Code, выполняются
+во **встроенном терминале VS Code** («Terminal: Create New Terminal» + команда), а не в отдельном Terminal.
+TachBar нажимает ⌘⇧P / вставку / Enter за тебя, поэтому нужен «Универсальный доступ» (macOS спросит один раз).
+Текст вставляется через буфер обмена (не зависит от раскладки), потом буфер восстанавливается.
+
+## Кнопки только для некоторых приложений
+
+У любой кнопки или папки можно задать `"apps": ["com.microsoft.VSCode"]` (или в настройках —
+«Показывать только в приложениях»). Пример: папка **Git** видна только когда впереди VS Code.
+Команды с `"inFinderFolder": true` выполняются в папке проекта: если впереди VS Code — в его проекте,
+иначе — в папке из Finder.

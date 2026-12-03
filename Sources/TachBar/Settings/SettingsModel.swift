@@ -42,7 +42,7 @@ final class SettingsModel: ObservableObject {
     @Published var lowBatteryAnimation = true { didSet { changed() } }
     @Published var lowBatteryThreshold = 10 { didSet { changed() } }
     @Published var claudeStatus = true { didSet { changed() } }
-    @Published var claudeSkipWhenFocused = true { didSet { changed() } }
+    @Published var claudeSkipWhenFocused = false { didSet { changed() } }
     /// Установлены ли наши хуки в ~/.claude/settings.json (обновляется при открытии страницы).
     @Published var claudeHooksInstalled = ClaudeHooks.isInstalled
     @Published var claudeHooksError: String?

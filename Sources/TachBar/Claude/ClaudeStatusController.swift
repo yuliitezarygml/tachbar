@@ -4,12 +4,21 @@ import os
 private let log = Logger(subsystem: "local.tachbar", category: "claude")
 
 /// Принимает события хуков Claude Code и показывает статус на Touch Bar.
+/// Что сейчас делает Claude (для кнопки на панели).
+enum ClaudeState: String {
+    case working, done, waiting
+}
+
+extension Notification.Name {
+    static let tachBarClaudeState = Notification.Name("local.tachbar.claudeState")
+}
+
 @MainActor
 final class ClaudeStatusController: NSObject {
     private let touchBar: TouchBarController
     var isEnabled = true
     /// Не мигать, если окно с этим Claude уже перед глазами.
-    var skipWhenFocused = true
+    var skipWhenFocused = false
     private var current: ClaudeEvent?
 
     init(touchBar: TouchBarController) {
@@ -26,6 +35,10 @@ final class ClaudeStatusController: NSObject {
     }
 
     func handle(_ event: ClaudeEvent) {
+        // Постоянный статус на кнопке Claude: clear = снова работает.
+        let state: ClaudeState = event.kind == .done ? .done : event.kind == .clear ? .working : .waiting
+        NotificationCenter.default.post(name: .tachBarClaudeState, object: nil, userInfo: ["state": state.rawValue])
+
         log.notice("событие \(event.kind.rawValue, privacy: .public) проект=\(event.project, privacy: .public) host=\(event.host, privacy: .public) tty=\(event.tty, privacy: .public)")
         if event.kind == .clear {
             // Пользователь ответил или Claude снова работает: убираем статус этой сессии.
