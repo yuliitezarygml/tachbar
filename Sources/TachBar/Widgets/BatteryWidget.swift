@@ -6,8 +6,16 @@ final class BatteryWidget: NSObject, Widget {
 
     private let button = NSButton(title: "", target: nil, action: nil)
     private var timer: Timer?
-    /// Свёрнуто: только иконка. Развёрнуто: вся информация.
+    /// Свёрнуто: только иконка. Развёрнуто: выбранные данные.
     private var isExpanded = false
+    /// Что показывать в раскрытом виде: percent, battery, system, time.
+    private let fields: [String]
+
+    static let allFields = ["percent", "battery", "system", "time"]
+
+    init(fields: [String]? = nil) {
+        self.fields = fields ?? Self.allFields
+    }
 
     func makeItem() -> NSTouchBarItem {
         let item = NSCustomTouchBarItem(identifier: identifier)
@@ -36,6 +44,11 @@ final class BatteryWidget: NSObject, Widget {
         update()
     }
 
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+
     @objc private func update() {
         guard let info = BatteryInfo.read() else {
             button.title = "Батарея не найдена"
@@ -52,20 +65,31 @@ final class BatteryWidget: NSObject, Widget {
             return
         }
         button.imagePosition = .imageLeading
-        let parts = [
-            "\(info.percent)%",
-            "батарея \(Self.watts(info.batteryWatts, signed: true))",
-            "Мак \(Self.watts(info.systemWatts, signed: false))",
-            Self.timeText(for: info),
-        ]
+        let text = Self.expandedText(for: info, fields: fields)
         // Цвет только у иконки, текст всегда белый.
-        button.attributedTitle = NSAttributedString(string: parts.joined(separator: "   "), attributes: [
+        button.attributedTitle = NSAttributedString(string: text, attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium),
             .foregroundColor: NSColor.white,
         ])
     }
 
     // MARK: - Форматирование
+
+    /// Текст раскрытой кнопки (используется и в окне настроек для предпросмотра).
+    static func expandedText(for info: BatteryInfo, fields: [String]) -> String {
+        var parts: [String] = []
+        for field in fields {
+            switch field {
+            case "percent": parts.append("\(info.percent)%")
+            case "battery": parts.append("батарея \(Self.watts(info.batteryWatts, signed: true))")
+            case "system": parts.append("Мак \(Self.watts(info.systemWatts, signed: false))")
+            case "time": parts.append(Self.timeText(for: info))
+            default: break
+            }
+        }
+        if parts.isEmpty { parts.append("\(info.percent)%") }
+        return parts.joined(separator: "   ")
+    }
 
     private static func watts(_ value: Double, signed: Bool) -> String {
         let number = String(format: "%.1f", abs(value)).replacingOccurrences(of: ".", with: ",")

@@ -8,22 +8,10 @@ extension NSTouchBarItem.Identifier {
 
 /// Управляет глобальной панелью: она видна поверх любых приложений.
 final class TouchBarController: NSObject, NSTouchBarDelegate {
-    private let widgets: [Widget]
-    private let hideControlStrip: Bool
+    private var widgets: [Widget] = []
+    private var hideControlStrip = false
+    private var touchBar: NSTouchBar?
     private var controlStripItem: NSCustomTouchBarItem?
-
-    private lazy var touchBar: NSTouchBar = {
-        let bar = NSTouchBar()
-        bar.delegate = self
-        bar.defaultItemIdentifiers = widgets.map(\.identifier)
-        return bar
-    }()
-
-    init(widgets: [Widget], hideControlStrip: Bool) {
-        self.widgets = widgets
-        self.hideControlStrip = hideControlStrip
-        super.init()
-    }
 
     /// Ставит нашу кнопку в Control Strip. По нажатию открывается панель.
     func setup() {
@@ -39,8 +27,24 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         TBSetControlStripPresence(item.identifier.rawValue, true)
     }
 
+    /// Заменяет набор кнопок и заново показывает панель.
+    func setWidgets(_ newWidgets: [Widget], hideControlStrip: Bool) {
+        if let old = touchBar { TBDismissSystemModal(old) }
+        widgets.forEach { $0.stop() }
+
+        widgets = newWidgets
+        self.hideControlStrip = hideControlStrip
+
+        let bar = NSTouchBar()
+        bar.delegate = self
+        bar.defaultItemIdentifiers = newWidgets.map(\.identifier)
+        touchBar = bar
+        present()
+    }
+
     func teardown() {
-        TBDismissSystemModal(touchBar)
+        if let bar = touchBar { TBDismissSystemModal(bar) }
+        widgets.forEach { $0.stop() }
         if let item = controlStripItem {
             TBSetControlStripPresence(item.identifier.rawValue, false)
             TBRemoveSystemTrayItem(item)
@@ -48,11 +52,13 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     }
 
     func present() {
-        TBPresentSystemModal(touchBar, NSTouchBarItem.Identifier.tachBarControlStrip.rawValue, hideControlStrip)
+        guard let bar = touchBar else { return }
+        TBPresentSystemModal(bar, NSTouchBarItem.Identifier.tachBarControlStrip.rawValue, hideControlStrip)
     }
 
     func minimize() {
-        TBMinimizeSystemModal(touchBar)
+        guard let bar = touchBar else { return }
+        TBMinimizeSystemModal(bar)
     }
 
     @objc private func controlStripTapped() {

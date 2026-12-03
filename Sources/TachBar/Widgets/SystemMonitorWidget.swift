@@ -13,7 +13,19 @@ final class SystemMonitorWidget: NSObject, Widget {
     private let cpu = Metric(color: .systemGreen)
     private let ram = Metric(color: .systemYellow)
     private let gpu = Metric(color: .systemPurple)
-    private var metrics: [Metric] { [cpu, ram, gpu] }
+    /// Какие показатели выводить: cpu, ram, gpu (в этом порядке).
+    private let shown: [String]
+
+    static let allMetrics = ["cpu", "ram", "gpu"]
+
+    init(metrics: [String]? = nil) {
+        let chosen = Self.allMetrics.filter { (metrics ?? Self.allMetrics).contains($0) }
+        shown = chosen.isEmpty ? Self.allMetrics : chosen
+    }
+
+    private var metrics: [Metric] {
+        shown.map { key in key == "cpu" ? cpu : key == "ram" ? ram : gpu }
+    }
 
     private var card: TapCardView?
     private let button = NSButton(title: "", target: nil, action: nil)
@@ -71,6 +83,11 @@ final class SystemMonitorWidget: NSObject, Widget {
     private func applyExpanded() {
         button.isHidden = isExpanded
         card?.isHidden = !isExpanded
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
     }
 
     /// Сбор данных идёт всегда, чтобы при раскрытии график уже был заполнен.
