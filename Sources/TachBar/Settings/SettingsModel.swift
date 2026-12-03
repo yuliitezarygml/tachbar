@@ -46,6 +46,8 @@ final class SettingsModel: ObservableObject {
     /// Установлены ли наши хуки в ~/.claude/settings.json (обновляется при открытии страницы).
     @Published var claudeHooksInstalled = ClaudeHooks.isInstalled
     @Published var claudeHooksError: String?
+    /// Подключена ли обёртка status line (источник лимитов Claude).
+    @Published var claudeStatusLineInstalled = ClaudeStatusLine.isInstalled
     @Published var items: [Item] = [] { didSet { changed() } }
 
     @Published var page: SettingsPage? = .panel
@@ -163,6 +165,16 @@ final class SettingsModel: ObservableObject {
             claudeHooksError = error.localizedDescription
         }
         claudeHooksInstalled = ClaudeHooks.isInstalled
+    }
+
+    func setClaudeStatusLine(installed: Bool) {
+        do {
+            if installed { try ClaudeStatusLine.install() } else { try ClaudeStatusLine.uninstall() }
+            claudeHooksError = nil
+        } catch {
+            claudeHooksError = error.localizedDescription
+        }
+        claudeStatusLineInstalled = ClaudeStatusLine.isInstalled
     }
 
     // MARK: - Сохранение

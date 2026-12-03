@@ -99,9 +99,33 @@ enum ClaudeHookCLI {
     }
 }
 
+/// Чтение и запись ~/.claude/settings.json (с одной резервной копией до первого изменения).
+enum ClaudeSettingsFile {
+    static let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
+
+    static func load() throws -> [String: Any] {
+        guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
+        let data = try Data(contentsOf: url)
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw NSError(domain: "TachBar", code: 1, userInfo: [NSLocalizedDescriptionKey: "settings.json — не объект JSON"])
+        }
+        return object
+    }
+
+    static func save(_ settings: [String: Any]) throws {
+        let backup = url.appendingPathExtension("tachbar-backup")
+        if FileManager.default.fileExists(atPath: url.path), !FileManager.default.fileExists(atPath: backup.path) {
+            try FileManager.default.copyItem(at: url, to: backup)
+        }
+        let data = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try (data + Data("\n".utf8)).write(to: url, options: .atomic)
+    }
+}
+
 /// Установка и удаление наших хуков в ~/.claude/settings.json. Чужие хуки не трогаем.
 enum ClaudeHooks {
-    static let settingsURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
+    static let settingsURL = ClaudeSettingsFile.url
     private static let marker = "--claude-hook"
 
     /// (событие Claude Code, matcher, наш аргумент)
@@ -130,25 +154,8 @@ enum ClaudeHooks {
         return hooks.contains { ($0["command"] as? String)?.contains("TachBar") == true && ($0["command"] as? String)?.contains(marker) == true }
     }
 
-    private static func load() throws -> [String: Any] {
-        guard FileManager.default.fileExists(atPath: settingsURL.path) else { return [:] }
-        let data = try Data(contentsOf: settingsURL)
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw NSError(domain: "TachBar", code: 1, userInfo: [NSLocalizedDescriptionKey: "settings.json — не объект JSON"])
-        }
-        return object
-    }
-
-    private static func save(_ settings: [String: Any]) throws {
-        // Одна резервная копия исходного файла — до первого нашего изменения.
-        let backup = settingsURL.appendingPathExtension("tachbar-backup")
-        if FileManager.default.fileExists(atPath: settingsURL.path), !FileManager.default.fileExists(atPath: backup.path) {
-            try FileManager.default.copyItem(at: settingsURL, to: backup)
-        }
-        let data = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try FileManager.default.createDirectory(at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try (data + Data("\n".utf8)).write(to: settingsURL, options: .atomic)
-    }
+    private static func load() throws -> [String: Any] { try ClaudeSettingsFile.load() }
+    private static func save(_ settings: [String: Any]) throws { try ClaudeSettingsFile.save(settings) }
 
     static var isInstalled: Bool {
         guard let hooks = (try? load())?["hooks"] as? [String: Any] else { return false }

@@ -94,6 +94,32 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 
+    /// Только для разработки: кнопка «Лимиты Claude» свёрнутая и раскрытая.
+    static func snapshotUsage(to path: String) {
+        let collapsed = ClaudeUsageWidget()
+        let expanded = ClaudeUsageWidget()
+        let views = [collapsed.makeItem().view!, expanded.makeItem().view!]
+        expanded.perform(Selector(("toggle")))
+        let stack = NSStackView(views: views)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 10
+        stack.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 90), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = .black
+        window.contentView = stack
+        window.orderFront(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            guard let content = window.contentView,
+                  let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { return }
+            content.cacheDisplay(in: content.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            window.orderOut(nil)
+            _ = [collapsed, expanded]
+        }
+    }
+
     /// Только для разработки: снимок инспектора своей кнопки целиком (в высоком окне).
     static func snapshotCustomInspector(to path: String, group: Bool = false) {
         var config = WidgetConfig.custom(title: "Мой IP", symbol: "network", color: "teal", action: "terminal",

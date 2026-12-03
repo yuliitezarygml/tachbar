@@ -6,14 +6,24 @@ let arguments = CommandLine.arguments
 if arguments.count >= 3, arguments[1] == "--claude-hook" {
     ClaudeHookCLI.run(kindArgument: arguments[2])
 }
-if arguments.contains("--install-claude-hooks") || arguments.contains("--uninstall-claude-hooks") {
+let setupFlags = ["--install-claude-hooks", "--uninstall-claude-hooks", "--install-claude-statusline", "--uninstall-claude-statusline"]
+if arguments.contains(where: setupFlags.contains) {
     do {
         if arguments.contains("--install-claude-hooks") {
             try ClaudeHooks.install()
             print("Хуки TachBar добавлены в \(ClaudeHooks.settingsURL.path)")
-        } else {
+        }
+        if arguments.contains("--uninstall-claude-hooks") {
             try ClaudeHooks.uninstall()
             print("Хуки TachBar удалены из \(ClaudeHooks.settingsURL.path)")
+        }
+        if arguments.contains("--install-claude-statusline") {
+            try ClaudeStatusLine.install()
+            print("Status line подключена: лимиты Claude сохраняются для TachBar, прежняя status line вызывается как раньше")
+        }
+        if arguments.contains("--uninstall-claude-statusline") {
+            try ClaudeStatusLine.uninstall()
+            print("Прежняя status line возвращена")
         }
         exit(0)
     } catch {

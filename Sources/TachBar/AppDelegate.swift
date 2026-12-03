@@ -58,6 +58,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = args.firstIndex(of: "--snapshot-overlays"), i + 1 < args.count {
             SettingsWindowController.snapshotOverlays(to: args[i + 1])
         }
+        if let i = args.firstIndex(of: "--snapshot-usage"), i + 1 < args.count {
+            SettingsWindowController.snapshotUsage(to: args[i + 1])
+        }
         if let i = args.firstIndex(of: "--snapshot-group"), i + 1 < args.count {
             SettingsWindowController.snapshotCustomInspector(to: args[i + 1], group: true)
         }

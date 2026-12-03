@@ -191,6 +191,8 @@ enum WidgetFactory {
             return BatteryWidget(fields: config.fields)
         case "systemMonitor":
             return SystemMonitorWidget(metrics: config.metrics)
+        case "claudeUsage":
+            return ClaudeUsageWidget()
         case "claude":
             return ClaudeLauncherWidget(command: config.command ?? "claude")
         case "screenshot":

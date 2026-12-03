@@ -128,6 +128,19 @@ struct GeneralPage: View {
                             model.setClaudeHooks(installed: !model.claudeHooksInstalled)
                         }
                     }
+                    HStack(spacing: 10) {
+                        SymbolTile(symbol: "gauge.with.needle.fill", tint: .orange, size: 28)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Лимиты Claude (status line)")
+                            Text(model.claudeStatusLineInstalled ? "Подключено — прежняя status line работает как раньше" : "Не подключено")
+                                .font(.caption)
+                                .foregroundStyle(model.claudeStatusLineInstalled ? Color.green : Color.secondary)
+                        }
+                        Spacer()
+                        Button(model.claudeStatusLineInstalled ? "Отключить" : "Подключить") {
+                            model.setClaudeStatusLine(installed: !model.claudeStatusLineInstalled)
+                        }
+                    }
                     if let error = model.claudeHooksError {
                         Text(error).font(.caption).foregroundStyle(.red)
                     }
@@ -222,7 +235,10 @@ struct GeneralPage: View {
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
-            .onAppear { model.claudeHooksInstalled = ClaudeHooks.isInstalled }
+            .onAppear {
+                model.claudeHooksInstalled = ClaudeHooks.isInstalled
+                model.claudeStatusLineInstalled = ClaudeStatusLine.isInstalled
+            }
         }
     }
 

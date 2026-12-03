@@ -293,6 +293,9 @@ struct WidgetInspector: View {
         case "group":
             GroupOptions(config: $config)
 
+        case "claudeUsage":
+            ClaudeUsageSourceSection()
+
         default:
             EmptyView()
         }
@@ -369,6 +372,13 @@ struct ExpandedPreview: View {
                   systemImage: "camera.viewfinder")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.white)
+
+        case "claudeUsage":
+            TimelineView(.periodic(from: .now, by: 5)) { _ in
+                Text(ClaudeUsagePreviewText.make())
+            }
+            .font(.system(size: 13, weight: .medium).monospacedDigit())
+            .foregroundStyle(.white)
 
         case "group":
             Label("Откроется своя панель: «‹ \(WidgetKind.of(config).title)» и \(buttonsCount((config.items ?? []).filter(\.isEnabled).count))",
