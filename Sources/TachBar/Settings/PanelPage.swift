@@ -381,6 +381,11 @@ struct ExpandedPreview: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.white)
 
+        case "game":
+            Label("Игра на весь Touch Bar: касание — прыжок, «Выйти» справа", systemImage: "gamecontroller.fill")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white)
+
         case "claudeUsage":
             TimelineView(.periodic(from: .now, by: 5)) { _ in
                 Text(ClaudeUsagePreviewText.make())

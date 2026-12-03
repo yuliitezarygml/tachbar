@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         powerWatcher.start()
         _ = claudeStatus // начать слушать события хуков
+        NotificationCenter.default.addObserver(self, selector: #selector(startGame), name: .tachBarStartGame, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(frontAppChanged(_:)), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         DistributedNotificationCenter.default().addObserver(
@@ -178,6 +179,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showBatteryOverlay(style: .charging, tag: "charging")
     }
 
+    // MARK: - Игра
+
+    @objc private func startGame() {
+        let game = RunnerGameView()
+        game.onExit = { [weak self] in self?.touchBarController.hideOverlay(tag: "game") }
+        touchBarController.showOverlay(game, tag: "game")
+    }
+
     // MARK: - Низкий заряд
 
     private func checkLowBattery() {
@@ -291,6 +300,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case "claude-done": claudeStatus.show(ClaudeStatusController.sample(.done))
             case "claude-permission": claudeStatus.show(ClaudeStatusController.sample(.permission))
             case "claude-question": claudeStatus.show(ClaudeStatusController.sample(.question))
+            case "game": startGame()
             case "group": touchBarController.openFirstGroup()
             case let other where other.hasPrefix("group:"):
                 touchBarController.openFirstGroup(named: String(other.dropFirst("group:".count)))
