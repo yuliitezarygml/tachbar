@@ -91,7 +91,7 @@ final class BatteryWidget: NSObject, Widget {
         return parts.joined(separator: "   ")
     }
 
-    private static func watts(_ value: Double, signed: Bool) -> String {
+    static func watts(_ value: Double, signed: Bool) -> String {
         let number = String(format: "%.1f", abs(value)).replacingOccurrences(of: ".", with: ",")
         guard signed, abs(value) >= 0.05 else { return "\(number) Вт" }
         return "\(value > 0 ? "+" : "−")\(number) Вт"

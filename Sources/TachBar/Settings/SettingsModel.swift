@@ -38,6 +38,14 @@ final class SettingsModel: ObservableObject {
 
     @Published var launchAtLogin = true { didSet { changed() } }
     @Published var hideControlStrip = false { didSet { changed() } }
+    @Published var chargingAnimation = true { didSet { changed() } }
+    @Published var lowBatteryAnimation = true { didSet { changed() } }
+    @Published var lowBatteryThreshold = 10 { didSet { changed() } }
+    @Published var claudeStatus = true { didSet { changed() } }
+    @Published var claudeSkipWhenFocused = true { didSet { changed() } }
+    /// Установлены ли наши хуки в ~/.claude/settings.json (обновляется при открытии страницы).
+    @Published var claudeHooksInstalled = ClaudeHooks.isInstalled
+    @Published var claudeHooksError: String?
     @Published var items: [Item] = [] { didSet { changed() } }
 
     @Published var page: SettingsPage? = .panel
@@ -46,6 +54,10 @@ final class SettingsModel: ObservableObject {
 
     /// Вызывается после сохранения: приложение перечитывает настройки.
     var onSaved: (() -> Void)?
+    /// Показать анимацию зарядки прямо сейчас (кнопка в настройках).
+    var onPreviewChargingAnimation: (() -> Void)?
+    var onPreviewLowBattery: (() -> Void)?
+    var onPreviewClaude: ((ClaudeEvent.Kind) -> Void)?
 
     private var isApplying = false
     private var pendingSave: DispatchWorkItem?
@@ -54,6 +66,11 @@ final class SettingsModel: ObservableObject {
         var config = AppConfig()
         config.launchAtLogin = launchAtLogin
         config.hideControlStrip = hideControlStrip
+        config.chargingAnimation = chargingAnimation
+        config.lowBatteryAnimation = lowBatteryAnimation
+        config.lowBatteryThreshold = lowBatteryThreshold
+        config.claudeStatus = claudeStatus
+        config.claudeSkipWhenFocused = claudeSkipWhenFocused
         config.widgets = items.map(\.config)
         return config
     }
@@ -77,6 +94,11 @@ final class SettingsModel: ObservableObject {
         isApplying = true
         launchAtLogin = newConfig.launchAtLogin
         hideControlStrip = newConfig.hideControlStrip
+        chargingAnimation = newConfig.chargingAnimation
+        lowBatteryAnimation = newConfig.lowBatteryAnimation
+        lowBatteryThreshold = newConfig.lowBatteryThreshold
+        claudeStatus = newConfig.claudeStatus
+        claudeSkipWhenFocused = newConfig.claudeSkipWhenFocused
         // Сохраняем id у тех же кнопок, чтобы не сбрасывать выделение.
         let old = items
         items = newConfig.widgets.enumerated().map { index, widget in
@@ -129,6 +151,18 @@ final class SettingsModel: ObservableObject {
                 }
             }
         )
+    }
+
+    // MARK: - Хуки Claude Code
+
+    func setClaudeHooks(installed: Bool) {
+        do {
+            if installed { try ClaudeHooks.install() } else { try ClaudeHooks.uninstall() }
+            claudeHooksError = nil
+        } catch {
+            claudeHooksError = error.localizedDescription
+        }
+        claudeHooksInstalled = ClaudeHooks.isInstalled
     }
 
     // MARK: - Сохранение

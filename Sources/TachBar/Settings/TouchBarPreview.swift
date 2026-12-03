@@ -91,7 +91,7 @@ struct PreviewChip: View {
     private var kind: WidgetKind { .of(config) }
 
     private var background: Color {
-        if config.type == "custom", let color = ButtonColors.nsColor(config.color) {
+        if config.type == "custom" || config.type == "group", let color = ButtonColors.nsColor(config.color) {
             return Color(nsColor: color).opacity(isHovered ? 0.85 : 1)
         }
         return Color(white: isHovered ? 0.32 : 0.25)
@@ -121,7 +121,7 @@ struct PreviewChip: View {
             } else {
                 Image(systemName: "sparkle").foregroundStyle(.white)
             }
-        case "custom":
+        case "custom", "group":
             let symbol = config.symbol ?? ""
             let isSymbol = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil
             let showTitle = (config.showTitle ?? false) || symbol.isEmpty

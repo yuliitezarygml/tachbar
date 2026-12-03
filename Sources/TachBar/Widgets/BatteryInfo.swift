@@ -9,6 +9,8 @@ struct BatteryInfo {
     var batteryWatts: Double
     /// Сколько ест весь Мак, в ваттах.
     var systemWatts: Double
+    /// Сколько даёт зарядка (вход от сети), в ваттах; 0 — без зарядки.
+    var adapterWatts: Double = 0
     /// Подключено зарядное устройство.
     var isPluggedIn: Bool
     /// Идёт зарядка.
@@ -43,6 +45,7 @@ struct BatteryInfo {
         let telemetry = props["PowerTelemetryData"] as? [String: Any] ?? [:]
         var systemWatts = Double(int("SystemLoad", in: telemetry) ?? 0) / 1000
         if systemWatts <= 0 { systemWatts = max(0, -batteryWatts) }
+        let adapterWatts = Double(int("SystemPowerIn", in: telemetry) ?? 0) / 1000
 
         let isPluggedIn = bool("ExternalConnected")
         let isCharging = bool("IsCharging")
@@ -63,6 +66,7 @@ struct BatteryInfo {
             percent: percent,
             batteryWatts: batteryWatts,
             systemWatts: systemWatts,
+            adapterWatts: max(adapterWatts, 0),
             isPluggedIn: isPluggedIn,
             isCharging: isCharging,
             isFull: isFull,

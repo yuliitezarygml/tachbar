@@ -22,6 +22,7 @@ scripts/build.sh        # только собрать build/TachBar.app
 {
   "launchAtLogin": true,          // запуск при входе в систему
   "hideControlStrip": false,      // true — панель на всю ширину Touch Bar
+  "chargingAnimation": true,      // анимация при подключении зарядки (до касания Touch Bar)
   "widgets": [                    // кнопки слева направо
     { "type": "battery", "fields": ["percent", "time"] },   // что показывать при нажатии
     { "type": "systemMonitor", "metrics": ["cpu", "gpu"] }, // какие графики
@@ -78,6 +79,8 @@ Sources/TachBar/
     ScreenshotWidget.swift              — скриншот области
     CustomButtonWidget.swift            — своя кнопка (название, иконка, цвет, действие)
     MacActions.swift                    — общие действия: Terminal, Finder, shell, AppleScript
+    ChargingAnimationView.swift         — анимация зарядки на весь Touch Bar
+    PowerWatcher.swift                  — событие «зарядку подключили/отключили»
     ClaudeLauncherWidget.swift          — иконка Claude: Terminal + claude в папке из Finder
     GraphView.swift                     — маленький график
     TapCardView.swift                   — «кнопка», внутрь которой можно класть любые view

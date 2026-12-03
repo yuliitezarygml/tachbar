@@ -31,6 +31,7 @@ struct FooterText: View {
         Text(text)
             .font(.callout)
             .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
     }
@@ -85,6 +86,15 @@ struct WidgetListCard: View {
                 Menu {
                     Section("Своя кнопка") {
                         ForEach(CustomTemplate.all) { template in
+                            Button {
+                                model.add(config: template.make())
+                            } label: {
+                                Label(template.title, systemImage: template.symbol)
+                            }
+                        }
+                    }
+                    Section("Папка") {
+                        ForEach(GroupTemplates.all) { template in
                             Button {
                                 model.add(config: template.make())
                             } label: {
@@ -280,6 +290,9 @@ struct WidgetInspector: View {
         case "custom":
             CustomButtonOptions(config: $config)
 
+        case "group":
+            GroupOptions(config: $config)
+
         default:
             EmptyView()
         }
@@ -354,6 +367,12 @@ struct ExpandedPreview: View {
         case "screenshot":
             Label((config.mode ?? "file") == "clipboard" ? "Выдели область → в буфер обмена" : "Выдели область → файл в папку скриншотов",
                   systemImage: "camera.viewfinder")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white)
+
+        case "group":
+            Label("Откроется своя панель: «‹ \(WidgetKind.of(config).title)» и \(buttonsCount((config.items ?? []).filter(\.isEnabled).count))",
+                  systemImage: "folder")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.white)
 

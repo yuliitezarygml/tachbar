@@ -51,12 +51,58 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 
+    /// Только для разработки: кадры низкого заряда и статусов Claude в один PNG.
+    static func snapshotOverlays(to path: String) {
+        let low = BatteryInfo(percent: 8, batteryWatts: -11.6, systemWatts: 11.6, adapterWatts: 0,
+                              isPluggedIn: false, isCharging: false, isFull: false, minutesLeft: 27)
+        var views: [NSView] = []
+        for t in [0.15, 0.6, 2.0] {
+            let v = ChargingAnimationView(frame: NSRect(x: 0, y: 0, width: TouchBarMetrics.overlayWidth, height: 30))
+            v.style = .lowBattery
+            v.infoOverride = low
+            v.timeOverride = t
+            views.append(v)
+        }
+        let samples: [(ClaudeEvent.Kind, Double)] = [(.done, 0.25), (.done, 2.6), (.permission, 2.6), (.question, 2.6)]
+        for (kind, t) in samples {
+            var event = ClaudeStatusController.sample(kind)
+            event.cwd = "/Users/me/tachbar"
+            let v = ClaudeStatusView(event: event)
+            v.frame = NSRect(x: 0, y: 0, width: TouchBarMetrics.overlayWidth, height: 30)
+            v.timeOverride = t
+            views.append(v)
+        }
+        let size = NSSize(width: TouchBarMetrics.overlayWidth, height: 30)
+        let gap: CGFloat = 10
+        let total = NSSize(width: size.width, height: (size.height + gap) * CGFloat(views.count))
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(total.width * 2), pixelsHigh: Int(total.height * 2),
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        rep.size = total
+        NSGraphicsContext.saveGraphicsState()
+        let context = NSGraphicsContext(bitmapImageRep: rep)!
+        NSGraphicsContext.current = context
+        NSColor(white: 0.2, alpha: 1).setFill()
+        NSRect(origin: .zero, size: total).fill()
+        for (index, view) in views.enumerated() {
+            context.cgContext.saveGState()
+            context.cgContext.translateBy(x: 0, y: total.height - CGFloat(index + 1) * (size.height + gap) + gap / 2)
+            view.draw(view.bounds)
+            context.cgContext.restoreGState()
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+
     /// Только для разработки: снимок инспектора своей кнопки целиком (в высоком окне).
-    static func snapshotCustomInspector(to path: String) {
+    static func snapshotCustomInspector(to path: String, group: Bool = false) {
         var config = WidgetConfig.custom(title: "Мой IP", symbol: "network", color: "teal", action: "terminal",
                                          value: "git status", inFinderFolder: true)
         config.showTitle = true
-        let view = Form { CustomButtonOptions(config: .constant(config)) }
+        let folder = GroupTemplates.all[1].make()
+        let view = Form {
+            if group { GroupOptions(config: .constant(folder)) } else { CustomButtonOptions(config: .constant(config)) }
+        }
             .formStyle(.grouped)
             .frame(width: 700, height: 980)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 980), styleMask: [.borderless], backing: .buffered, defer: false)
@@ -70,6 +116,35 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
             window.orderOut(nil)
         }
+    }
+
+    /// Только для разработки: кадры анимации зарядки (t = 0.4, 1.1, 2.4, 4.0 с) в один PNG, масштаб 2x.
+    static func snapshotChargingAnimation(to path: String) {
+        let times = [0.4, 1.1, 2.4, 4.0]
+        let size = NSSize(width: TouchBarMetrics.overlayWidth, height: 30)
+        let gap: CGFloat = 10
+        let total = NSSize(width: size.width, height: (size.height + gap) * CGFloat(times.count))
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(total.width * 2), pixelsHigh: Int(total.height * 2),
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        rep.size = total
+        NSGraphicsContext.saveGraphicsState()
+        let context = NSGraphicsContext(bitmapImageRep: rep)!
+        NSGraphicsContext.current = context
+        NSColor(white: 0.2, alpha: 1).setFill()
+        NSRect(origin: .zero, size: total).fill()
+        for (index, t) in times.enumerated() {
+            let view = ChargingAnimationView(frame: NSRect(origin: .zero, size: size))
+            view.timeOverride = t
+            view.infoOverride = BatteryInfo(percent: 47, batteryWatts: 45.9, systemWatts: 11.6, adapterWatts: 57.5,
+                                            isPluggedIn: true, isCharging: true, isFull: false, minutesLeft: 78)
+            context.cgContext.saveGState()
+            context.cgContext.translateBy(x: 0, y: total.height - CGFloat(index + 1) * (size.height + gap) + gap / 2)
+            view.draw(view.bounds)
+            context.cgContext.restoreGState()
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
     #endif
 

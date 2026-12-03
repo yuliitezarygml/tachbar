@@ -6,6 +6,16 @@ struct AppConfig: Codable, Equatable {
     var launchAtLogin = true
     /// Панель на всю ширину Touch Bar (без Control Strip).
     var hideControlStrip = false
+    /// Анимация на весь Touch Bar при подключении зарядки.
+    var chargingAnimation = true
+    /// Красная анимация при низком заряде.
+    var lowBatteryAnimation = true
+    /// Порог низкого заряда, %.
+    var lowBatteryThreshold = 10
+    /// Статус Claude Code на Touch Bar (через хуки).
+    var claudeStatus = true
+    /// Не показывать статус, если окно с этим Claude уже перед глазами.
+    var claudeSkipWhenFocused = true
     /// Кнопки слева направо.
     var widgets: [WidgetConfig] = []
 
@@ -15,11 +25,17 @@ struct AppConfig: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? true
         hideControlStrip = try c.decodeIfPresent(Bool.self, forKey: .hideControlStrip) ?? false
+        chargingAnimation = try c.decodeIfPresent(Bool.self, forKey: .chargingAnimation) ?? true
+        lowBatteryAnimation = try c.decodeIfPresent(Bool.self, forKey: .lowBatteryAnimation) ?? true
+        lowBatteryThreshold = try c.decodeIfPresent(Int.self, forKey: .lowBatteryThreshold) ?? 10
+        claudeStatus = try c.decodeIfPresent(Bool.self, forKey: .claudeStatus) ?? true
+        claudeSkipWhenFocused = try c.decodeIfPresent(Bool.self, forKey: .claudeSkipWhenFocused) ?? true
         widgets = try c.decodeIfPresent([WidgetConfig].self, forKey: .widgets) ?? []
     }
 
     private enum CodingKeys: String, CodingKey {
-        case launchAtLogin, hideControlStrip, widgets
+        case launchAtLogin, hideControlStrip, chargingAnimation, lowBatteryAnimation, lowBatteryThreshold
+        case claudeStatus, claudeSkipWhenFocused, widgets
     }
 }
 
@@ -54,6 +70,8 @@ struct WidgetConfig: Codable, Equatable {
     var value: String?
     /// terminal: открыть в папке из Finder.
     var inFinderFolder: Bool?
+    /// group: кнопки внутри папки.
+    var items: [WidgetConfig]?
 
     init(type: String, enabled: Bool? = nil, command: String? = nil, mode: String? = nil,
          fields: [String]? = nil, metrics: [String]? = nil) {
@@ -63,6 +81,18 @@ struct WidgetConfig: Codable, Equatable {
         self.mode = mode
         self.fields = fields
         self.metrics = metrics
+    }
+
+    /// Новая папка.
+    static func group(title: String, symbol: String = "folder.fill", color: String = "gray", items: [WidgetConfig] = []) -> WidgetConfig {
+        var config = WidgetConfig(type: "group")
+        config.id = UUID().uuidString.lowercased()
+        config.title = title
+        config.symbol = symbol
+        config.color = color == "gray" ? nil : color
+        config.showTitle = true
+        config.items = items
+        return config
     }
 
     /// Новая своя кнопка.
@@ -89,6 +119,7 @@ enum ConfigStore {
     {
       "launchAtLogin": true,
       "hideControlStrip": false,
+      "chargingAnimation": true,
       "widgets": [
         { "type": "battery" },
         { "type": "systemMonitor" },
@@ -166,6 +197,8 @@ enum WidgetFactory {
             return ScreenshotWidget(mode: ScreenshotWidget.Mode(rawValue: config.mode ?? "") ?? .file)
         case "custom":
             return CustomButtonWidget(config: config)
+        case "group":
+            return GroupWidget(config: config)
         default:
             NSLog("[TachBar] Неизвестный тип кнопки в настройках: %@", config.type)
             return nil

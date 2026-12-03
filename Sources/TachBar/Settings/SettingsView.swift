@@ -115,6 +115,83 @@ struct GeneralPage: View {
                 }
 
                 Section {
+                    HStack(spacing: 10) {
+                        KindIcon(kind: .of("claude"), size: 28)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Хуки Claude Code")
+                            Text(model.claudeHooksInstalled ? "Подключены в ~/.claude/settings.json" : "Не подключены")
+                                .font(.caption)
+                                .foregroundStyle(model.claudeHooksInstalled ? Color.green : Color.secondary)
+                        }
+                        Spacer()
+                        Button(model.claudeHooksInstalled ? "Отключить" : "Подключить") {
+                            model.setClaudeHooks(installed: !model.claudeHooksInstalled)
+                        }
+                    }
+                    if let error = model.claudeHooksError {
+                        Text(error).font(.caption).foregroundStyle(.red)
+                    }
+                    Toggle(isOn: $model.claudeStatus) {
+                        Text("Статус Claude на Touch Bar")
+                        Text("«Claude готов», «ждёт разрешения», «задал вопрос». Нажал — открылась нужная вкладка Terminal.")
+                    }
+                    Toggle(isOn: $model.claudeSkipWhenFocused) {
+                        Text("Не показывать «Claude готов», если окно с Claude уже перед глазами")
+                        Text("Запросы разрешения и вопросы показываются всегда.")
+                    }
+                    HStack {
+                        Spacer()
+                        Button("Пример: готов") { model.onPreviewClaude?(.done) }
+                        Button("Пример: ждёт разрешения") { model.onPreviewClaude?(.permission) }
+                    }
+                } header: {
+                    Text("Claude Code")
+                } footer: {
+                    FooterText("Хуки добавляются рядом с уже существующими, чужие не трогаются. Перед первым изменением сохраняется копия settings.json.tachbar-backup.")
+                }
+
+                Section {
+                    Toggle(isOn: $model.chargingAnimation) {
+                        Text("Анимация при подключении зарядки")
+                        Text("Живая полоса заряда на весь Touch Bar. Коснись Touch Bar — вернутся обычные кнопки.")
+                    }
+                    HStack {
+                        Spacer()
+                        Button {
+                            model.onPreviewChargingAnimation?()
+                        } label: {
+                            Label("Показать сейчас", systemImage: "bolt.fill")
+                        }
+                    }
+                } header: {
+                    Text("Зарядка")
+                }
+
+                Section {
+                    Toggle(isOn: $model.lowBatteryAnimation) {
+                        Text("Анимация низкого заряда")
+                        Text("Красное «сердцебиение» на весь Touch Bar, когда заряд падает до порога. Один раз за разряд.")
+                    }
+                    Stepper(value: $model.lowBatteryThreshold, in: 3...30) {
+                        HStack {
+                            Text("Порог")
+                            Spacer()
+                            Text("\(model.lowBatteryThreshold)%").monospacedDigit().foregroundStyle(.secondary)
+                        }
+                    }
+                    HStack {
+                        Spacer()
+                        Button {
+                            model.onPreviewLowBattery?()
+                        } label: {
+                            Label("Показать сейчас", systemImage: "exclamationmark.triangle.fill")
+                        }
+                    }
+                } header: {
+                    Text("Низкий заряд")
+                }
+
+                Section {
                     LabeledContent("Файл") {
                         Text(ConfigStore.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
                             .font(.system(.body, design: .monospaced))
@@ -145,6 +222,7 @@ struct GeneralPage: View {
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
+            .onAppear { model.claudeHooksInstalled = ClaudeHooks.isInstalled }
         }
     }
 

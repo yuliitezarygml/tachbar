@@ -29,8 +29,6 @@ final class CustomButtonWidget: NSObject, Widget {
         let item = NSCustomTouchBarItem(identifier: identifier)
         button.target = self
         button.action = #selector(tapped)
-        button.bezelColor = ButtonColors.nsColor(config.color)
-        button.symbolConfiguration = .init(pointSize: 15, weight: .regular)
         showCollapsed()
         item.view = button
         item.customizationLabel = config.title ?? "Своя кнопка"
@@ -39,23 +37,36 @@ final class CustomButtonWidget: NSObject, Widget {
 
     // MARK: - Вид
 
-    private var symbolImage: NSImage? {
+    private var symbolImage: NSImage? { Self.symbolImage(config) }
+    private var textIcon: String? { Self.textIcon(config) }
+
+    private func showCollapsed() {
+        Self.applyAppearance(to: button, config: config)
+    }
+
+    // MARK: - Общий вид (своя кнопка и папка)
+
+    static func symbolImage(_ config: WidgetConfig) -> NSImage? {
         guard let symbol = config.symbol, !symbol.isEmpty else { return nil }
         return NSImage(systemSymbolName: symbol, accessibilityDescription: config.title)
     }
 
     /// Если в поле иконки не имя SF Symbol, а эмодзи или текст.
-    private var textIcon: String? {
-        guard let symbol = config.symbol, !symbol.isEmpty, symbolImage == nil else { return nil }
+    static func textIcon(_ config: WidgetConfig) -> String? {
+        guard let symbol = config.symbol, !symbol.isEmpty, symbolImage(config) == nil else { return nil }
         return symbol
     }
 
-    private func showCollapsed() {
-        let title = config.title ?? ""
-        let showTitle = (config.showTitle ?? false) || (symbolImage == nil && textIcon == nil)
-        button.image = symbolImage
-        var text = [textIcon, showTitle ? title : nil].compactMap { $0 }.joined(separator: " ")
-        if text.isEmpty && button.image == nil { text = "•" }
+    /// Иконка/эмодзи, название (если включено) и цвет кнопки.
+    static func applyAppearance(to button: NSButton, config: WidgetConfig) {
+        button.bezelColor = ButtonColors.nsColor(config.color)
+        button.symbolConfiguration = .init(pointSize: 15, weight: .regular)
+        let image = symbolImage(config)
+        let emoji = textIcon(config)
+        let showTitle = (config.showTitle ?? false) || (image == nil && emoji == nil)
+        button.image = image
+        var text = [emoji, showTitle ? config.title : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+        if text.isEmpty && image == nil { text = "•" }
         button.title = text
         button.imagePosition = text.isEmpty ? .imageOnly : .imageLeading
     }

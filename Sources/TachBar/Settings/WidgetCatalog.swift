@@ -32,6 +32,12 @@ struct WidgetKind: Identifiable, Hashable {
 
     /// Описание с учётом настроек: у своих кнопок своё название, иконка и цвет.
     static func of(_ config: WidgetConfig) -> WidgetKind {
+        if config.type == "group" {
+            let title = (config.title ?? "").isEmpty ? "Папка" : config.title!
+            let tint = ButtonColors.nsColor(config.color).map { Color(nsColor: $0) } ?? Color(white: 0.45)
+            return WidgetKind(type: "group", title: title, subtitle: "Папка · \(buttonsCount(config.items?.count ?? 0))",
+                              symbol: (config.symbol ?? "").isEmpty ? "folder.fill" : config.symbol!, tint: tint)
+        }
         guard config.type == "custom" else { return of(config.type) }
         let action = CustomButtonWidget.Action(rawValue: config.action ?? "") ?? .shell
         let value = (config.value ?? "").split(whereSeparator: \.isNewline).first.map(String.init) ?? ""

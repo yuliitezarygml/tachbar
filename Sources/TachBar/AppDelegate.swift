@@ -8,11 +8,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var configWatchTimer: Timer?
     private var configDate: Date?
     private let settingsModel = SettingsModel()
+    private let powerWatcher = PowerWatcher()
+    private var chargingAnimationEnabled = true
+    private var lowBatteryEnabled = true
+    private var lowBatteryThreshold = 10
+    /// Анимацию низкого заряда показываем один раз за разряд (снова — после зарядки).
+    private var lowBatteryShown = false
+    private lazy var claudeStatus = ClaudeStatusController(touchBar: touchBarController)
     private lazy var settingsWindow = SettingsWindowController(model: settingsModel)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         touchBarController.setup()
         settingsModel.onSaved = { [weak self] in self?.reloadConfig(showErrors: false) }
+        settingsModel.onPreviewChargingAnimation = { [weak self] in self?.showChargingAnimation() }
+        settingsModel.onPreviewLowBattery = { [weak self] in self?.showLowBatteryAnimation() }
+        settingsModel.onPreviewClaude = { [weak self] kind in self?.claudeStatus.show(ClaudeStatusController.sample(kind)) }
+        powerWatcher.onChange = { [weak self] pluggedIn in
+            MainActor.assumeIsolated { self?.powerChanged(pluggedIn: pluggedIn) }
+        }
+        powerWatcher.onUpdate = { [weak self] in
+            MainActor.assumeIsolated { self?.checkLowBattery() }
+        }
+        powerWatcher.start()
+        _ = claudeStatus // начать слушать события хуков
         setupStatusItem()
         setupMainMenu()
         reloadConfig(showErrors: true)
@@ -27,6 +45,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             let path = args[i + 1]
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.settingsWindow.snapshot(to: path) }
+        }
+        if args.contains("--group-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.touchBarController.debugOpenFirstGroup() }
+        }
+        if args.contains("--charging-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.showChargingAnimation() }
+        }
+        if let i = args.firstIndex(of: "--snapshot-charging"), i + 1 < args.count {
+            SettingsWindowController.snapshotChargingAnimation(to: args[i + 1])
+        }
+        if let i = args.firstIndex(of: "--snapshot-overlays"), i + 1 < args.count {
+            SettingsWindowController.snapshotOverlays(to: args[i + 1])
+        }
+        if let i = args.firstIndex(of: "--snapshot-group"), i + 1 < args.count {
+            SettingsWindowController.snapshotCustomInspector(to: args[i + 1], group: true)
         }
         if let i = args.firstIndex(of: "--snapshot-inspector"), i + 1 < args.count {
             SettingsWindowController.snapshotCustomInspector(to: args[i + 1])
@@ -66,6 +99,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         touchBarController.setWidgets(widgets, hideControlStrip: config.hideControlStrip)
         applyLaunchAtLogin(config.launchAtLogin)
+        chargingAnimationEnabled = config.chargingAnimation
+        lowBatteryEnabled = config.lowBatteryAnimation
+        lowBatteryThreshold = config.lowBatteryThreshold
+        claudeStatus.isEnabled = config.claudeStatus
+        claudeStatus.skipWhenFocused = config.claudeSkipWhenFocused
         settingsModel.apply(config)
     }
 
@@ -90,6 +128,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.addButton(withTitle: "ОК")
         NSApp.activate(ignoringOtherApps: true)
         if alert.runModal() == .alertFirstButtonReturn { openConfig() }
+    }
+
+    // MARK: - Анимация зарядки
+
+    private func powerChanged(pluggedIn: Bool) {
+        if pluggedIn {
+            lowBatteryShown = false
+            touchBarController.hideOverlay(tag: "lowBattery")
+            if chargingAnimationEnabled { showChargingAnimation() }
+        } else {
+            touchBarController.hideOverlay(tag: "charging")
+            checkLowBattery()
+        }
+    }
+
+    /// Анимация на весь Touch Bar до первого касания.
+    @objc private func showChargingAnimation() {
+        showBatteryOverlay(style: .charging, tag: "charging")
+    }
+
+    // MARK: - Низкий заряд
+
+    private func checkLowBattery() {
+        guard let info = BatteryInfo.read() else { return }
+        if info.isPluggedIn || info.percent > lowBatteryThreshold + 2 {
+            lowBatteryShown = false
+            return
+        }
+        guard lowBatteryEnabled, !lowBatteryShown, info.percent <= lowBatteryThreshold else { return }
+        lowBatteryShown = true
+        showLowBatteryAnimation()
+    }
+
+    @objc private func showLowBatteryAnimation() {
+        showBatteryOverlay(style: .lowBattery, tag: "lowBattery")
+    }
+
+    private func showBatteryOverlay(style: ChargingAnimationView.Style, tag: String) {
+        let view = ChargingAnimationView()
+        view.style = style
+        view.onTouch = { [weak self, weak view] in
+            view?.stop()
+            self?.touchBarController.hideOverlay(tag: tag)
+        }
+        touchBarController.showOverlay(view, tag: tag)
     }
 
     // MARK: - Автозапуск
@@ -150,6 +233,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "Показать панель", action: #selector(showBar), keyEquivalent: "s").target = self
         menu.addItem(withTitle: "Скрыть панель", action: #selector(hideBar), keyEquivalent: "h").target = self
+        let demos = NSMenuItem(title: "Показать анимацию", action: nil, keyEquivalent: "")
+        let demoMenu = NSMenu()
+        demoMenu.addItem(withTitle: "Зарядка", action: #selector(showChargingAnimation), keyEquivalent: "").target = self
+        demoMenu.addItem(withTitle: "Низкий заряд", action: #selector(showLowBatteryAnimation), keyEquivalent: "").target = self
+        demoMenu.addItem(withTitle: "Claude готов", action: #selector(demoClaudeDone), keyEquivalent: "").target = self
+        demoMenu.addItem(withTitle: "Claude ждёт разрешения", action: #selector(demoClaudePermission), keyEquivalent: "").target = self
+        demos.submenu = demoMenu
+        menu.addItem(demos)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Настройки…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Открыть файл настроек (JSON)…", action: #selector(openConfig), keyEquivalent: "").target = self
@@ -160,6 +251,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() { settingsWindow.show() }
+    @objc private func demoClaudeDone() { claudeStatus.show(ClaudeStatusController.sample(.done)) }
+    @objc private func demoClaudePermission() { claudeStatus.show(ClaudeStatusController.sample(.permission)) }
     @objc private func showBar() { touchBarController.present() }
     @objc private func hideBar() { touchBarController.minimize() }
     @objc private func applyConfig() { reloadConfig(showErrors: true) }
