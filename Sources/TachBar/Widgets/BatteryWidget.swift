@@ -4,22 +4,21 @@ import AppKit
 final class BatteryWidget: NSObject, Widget {
     let identifier: NSTouchBarItem.Identifier = .widget("battery")
 
-    private let icon = NSImageView()
-    private let label = NSTextField(labelWithString: "")
+    private let button = NSButton(title: "", target: nil, action: nil)
     private var timer: Timer?
+    /// Свёрнуто: только иконка. Развёрнуто: вся информация.
+    private var isExpanded = false
 
     func makeItem() -> NSTouchBarItem {
         let item = NSCustomTouchBarItem(identifier: identifier)
 
-        icon.symbolConfiguration = .init(pointSize: 16, weight: .regular)
-        label.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
-        label.lineBreakMode = .byClipping
-
-        let stack = NSStackView(views: [icon, label])
-        stack.orientation = .horizontal
-        stack.spacing = 6
-        stack.edgeInsets = NSEdgeInsets(top: 0, left: 8, bottom: 0, right: 8)
-        item.view = stack
+        // Обычная кнопка Touch Bar: серая подложка, скруглённые края.
+        button.target = self
+        button.action = #selector(tapped)
+        button.imagePosition = .imageLeading
+        button.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
+        button.symbolConfiguration = .init(pointSize: 15, weight: .regular)
+        item.view = button
         item.customizationLabel = "Батарея"
 
         update()
@@ -31,21 +30,39 @@ final class BatteryWidget: NSObject, Widget {
         return item
     }
 
+    /// Нажатие разворачивает или сворачивает подробности.
+    @objc private func tapped() {
+        isExpanded.toggle()
+        update()
+    }
+
     @objc private func update() {
         guard let info = BatteryInfo.read() else {
-            label.stringValue = "Батарея не найдена"
-            icon.image = NSImage(systemSymbolName: "battery.0", accessibilityDescription: nil)
+            button.title = "Батарея не найдена"
+            button.image = NSImage(systemSymbolName: "battery.0percent", accessibilityDescription: nil)
             return
         }
 
-        icon.image = NSImage(systemSymbolName: Self.symbol(for: info), accessibilityDescription: "Батарея")
-        icon.contentTintColor = Self.color(for: info)
+        button.image = NSImage(systemSymbolName: Self.symbol(for: info), accessibilityDescription: "Батарея")
+        button.contentTintColor = Self.color(for: info)
 
-        var parts = ["\(info.percent)%"]
-        parts.append("батарея \(Self.watts(info.batteryWatts, signed: true))")
-        parts.append("Мак \(Self.watts(info.systemWatts, signed: false))")
-        parts.append(Self.timeText(for: info))
-        label.stringValue = parts.joined(separator: "   ")
+        guard isExpanded else {
+            button.imagePosition = .imageOnly
+            button.attributedTitle = NSAttributedString(string: "")
+            return
+        }
+        button.imagePosition = .imageLeading
+        let parts = [
+            "\(info.percent)%",
+            "батарея \(Self.watts(info.batteryWatts, signed: true))",
+            "Мак \(Self.watts(info.systemWatts, signed: false))",
+            Self.timeText(for: info),
+        ]
+        // Цвет только у иконки, текст всегда белый.
+        button.attributedTitle = NSAttributedString(string: parts.joined(separator: "   "), attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium),
+            .foregroundColor: NSColor.white,
+        ])
     }
 
     // MARK: - Форматирование

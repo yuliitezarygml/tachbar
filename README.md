@@ -25,6 +25,11 @@ Sources/TachBar/
     Widget.swift                        — протокол виджета
     BatteryInfo.swift                   — чтение данных батареи из IOKit
     BatteryWidget.swift                 — батарея: %, Вт батареи, Вт Мака, время
+    SystemStats.swift                   — чтение нагрузки CPU, ОЗУ, GPU
+    SystemMonitorWidget.swift           — CPU/ОЗУ/GPU, по нажатию графики
+    ClaudeLauncherWidget.swift          — иконка Claude: Terminal + claude в папке из Finder
+    GraphView.swift                     — маленький график
+    TapCardView.swift                   — «кнопка», внутрь которой можно класть любые view
 scripts/                                — сборка и запуск
 ```
 

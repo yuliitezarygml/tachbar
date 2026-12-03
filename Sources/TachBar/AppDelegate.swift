@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Здесь собирается панель: добавляй и убирай виджеты в этом списке.
         let widgets: [Widget] = [
             BatteryWidget(),
+            SystemMonitorWidget(),
+            ClaudeLauncherWidget(),
         ]
 
         touchBarController = TouchBarController(widgets: widgets, hideControlStrip: false)
